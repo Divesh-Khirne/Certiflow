@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Certiflow</title>
+<meta name="claude:search" content="Certiflow is a certificate maker. Design a certificate on a canvas, add {{placeholder}} fields, load an Excel or CSV list, preview each person's certificate, and download all of them as PDFs in a ZIP. Dark navy editor with a white canvas. Similar to Canva for certificates.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;700&family=Great+Vibes&family=Merriweather:wght@400;700&family=Montserrat:wght@400;700&family=Lato:wght@400;700&family=Poppins:wght@400;700&family=Roboto:wght@400;700&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#0e1530;--panel:#151d3b;--line:#26305a;--tx:#e8ecfa;--mu:#8e98c0;--ac:#6c7cff;--vi:#9b6cff;--ok:#4cd6a0;--bad:#ff7a8a;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:14px/1.45 Manrope,system-ui,sans-serif;background:var(--bg);color:var(--tx);display:grid;grid-template-rows:56px 1fr;padding-top:env(safe-area-inset-top,0)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--ac)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.p{background:linear-gradient(135deg,var(--ac),var(--vi));border:0;font-weight:700;color:#fff}
+header{display:flex;gap:8px;align-items:center;padding:0 14px;border-bottom:1px solid var(--line)}
+.logo{font-weight:800;font-size:18px;letter-spacing:-.02em;margin-right:8px}.sp{flex:1}
+#st{color:var(--mu);font-size:12px;min-width:60px}
+main{display:grid;grid-template-columns:240px 1fr 300px;min-height:0}
+aside{background:var(--panel);overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+aside.l{border-right:1px solid var(--line)}aside.r{border-left:1px solid var(--line)}
+h3{margin:10px 0 2px;font-size:13px;font-weight:800}
+.m{color:var(--mu);font-size:12px;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-size:12px;padding:4px 9px;border-radius:99px;border-color:var(--vi)}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mu)}
+label.row{flex-direction:row;align-items:center;gap:6px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 8px;width:100%}
+input[type=color]{padding:1px;height:30px}input[type=checkbox]{width:auto}
+#area{overflow:auto;display:grid;place-items:center;padding:30px;background:#0a1026;position:relative}
+#cv{box-shadow:0 18px 60px #0008;border-radius:2px;background:#fff;touch-action:none}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+table{border-collapse:collapse;width:100%;font-size:11px}td,th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.warn{color:var(--bad)}.ok{color:var(--ok)}
+#bar{height:6px;background:var(--bg);border-radius:9px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--vi));transition:width .15s}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--ac);padding:8px 14px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:auto 60vh auto}aside.l,aside.r{border:0}#area{order:-1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body:not(.v-edit){display:block;height:auto;min-height:100%;overflow:auto}
+body:not(.v-edit) header,body:not(.v-edit) main{display:none}
+.view{display:none;max-width:1080px;margin:0 auto;padding:40px 24px}
+body.v-welcome #vw{display:grid}body.v-home #vh{display:block}
+#vw{grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;min-height:100vh}
+h1{font:800 clamp(40px,6vw,76px)/1 Manrope,sans-serif;letter-spacing:-.04em;margin:0 0 18px}
+.lg{padding:12px 26px;font-size:16px;border-radius:10px}
+.cert{aspect-ratio:1.41;background:#fff;color:#1b2340;border:6px double #b8923a;display:grid;place-content:center;text-align:center;gap:8px;box-shadow:0 24px 70px #0009;transform:rotate(-2deg)}
+.cert b{font:400 clamp(30px,4vw,48px) 'Great Vibes',cursive;color:#8a6a1c;transition:opacity .25s}
+.cert small{font:11px Cinzel,serif;letter-spacing:.1em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{text-align:left;padding:18px;display:flex;flex-direction:column;gap:6px;border-radius:12px;transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-3px)}.card span{color:var(--mu);font-size:13px}
+.card.hero{grid-column:span 2;background:linear-gradient(135deg,#2a3a9c,#5b3fb5);border:0;padding:26px}.card.hero b{font-size:20px}.card.hero span{color:#d8defc}
+.stats{display:flex;gap:32px;color:var(--mu);margin:6px 0 26px}.stats b{display:block;font-size:28px;color:var(--tx)}
+ol.how{color:var(--mu);padding-left:20px;line-height:1.9}
+footer{display:none;text-align:center;color:var(--mu);padding:28px 24px;border-top:1px solid var(--line);font-size:13px}body:not(.v-edit) footer{display:block}
+#steps{display:grid;gap:6px}#steps button{text-align:left}
+@media(max-width:800px){#vw{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.card.hero{grid-column:auto}}
+</style></head><body class="v-welcome">
+<header>
+ <button id="bh" title="Back to home">Home</button><span class="logo">Certiflow</span>
+ <select id="size" style="width:150px"><option value="1123x794">A4 landscape</option><option value="794x1123">A4 portrait</option><option value="1056x816">Letter landscape</option></select>
+ <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+ <button id="zo">–</button><button id="zi">+</button><button id="fit">Fit</button>
+ <span class="sp"></span><span id="st">Saved</span>
+ <button id="pv">Preview</button><button id="gen" class="p">Generate all</button>
+</header>
+<main>
+<aside class="l">
+ <h3 style="margin-top:0">Your steps</h3>
+ <div id="steps"><button data-n="1">1. Design the certificate</button><button data-n="2">2. Add your spreadsheet</button><button data-n="3">3. Preview each person</button><button data-n="4">4. Generate all</button></div>
+ <h3>Add to certificate</h3>
+ <div class="g2"><button id="aT">Text</button><button id="aR">Rectangle</button><button id="aI">Image</button><button id="aB" class="p" title="Upload a photo or scan of your own certificate">Your certificate photo</button></div>
+ <h3>Dynamic fields</h3>
+ <p class="m">Click a field to place it. It will be filled from your spreadsheet.</p>
+ <div class="chips" id="chips"></div>
+ <div class="g2" style="grid-template-columns:1fr auto"><input id="cf" placeholder="Custom field name"><button id="acf">Add</button></div>
+ <h3>Spreadsheet</h3>
+ <button id="up">Upload .xlsx, .xls or .csv</button><button id="demo">Load sample data</button>
+ <p class="m">Everything runs in your browser. Files are never uploaded.</p><p class="m" style="margin-top:auto">Made By: Divesh Khirne</p>
+ <input type="file" id="fb" hidden accept=".xlsx,.xls,.csv"><input type="file" id="hp" hidden accept="image/png,image/jpeg,image/webp"><input type="file" id="fi" hidden accept="image/png,image/jpeg,image/webp"><input type="file" id="fg" hidden accept="image/png,image/jpeg,image/webp">
+</aside>
+<div id="area"><canvas id="cv"></canvas></div>
+<aside class="r">
+ <h3 style="margin-top:0">Properties</h3><div id="props" style="display:flex;flex-direction:column;gap:8px"></div>
+ <h3>Data and field mapping</h3><div id="data"><p class="m">No data yet. Upload a spreadsheet or load the sample.</p></div>
+ <h3>Output</h3>
+ <label>File name<input id="fn" value="Certificate_{Name}_{Certificate_ID}"></label>
+ <div id="bar"><i></i></div><p class="m" id="gs"></p><div id="dl" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+</aside></main><section id="vw" class="view">
+ <div><h1>Design once.<br>Generate thousands.</h1><p style="font-size:18px;color:var(--mu);max-width:480px">Turn one certificate and one spreadsheet into hundreds of personalised PDFs. No sign-up, nothing to install.</p><p><button class="p lg" id="begin">Get started</button></p><p class="m">Your files stay in your browser.</p></div>
+ <div><div class="cert"><small>CERTIFICATE OF PARTICIPATION</small><b id="wn">Rahul Sharma</b><small>Design Summit 2026</small></div><p class="m" style="text-align:center;margin-top:20px">Every certificate gets its own name.</p></div>
+</section>
+<section id="vh" class="view">
+ <h2 id="hi" style="font-size:32px;margin:0">Welcome</h2><p class="m">Pick a starting point. You can change everything later.</p>
+ <div class="stats"><span><b id="sn">0</b>certificates created here</span><span><b id="sp">0</b>saved project</span></div>
+ <div class="cards">
+  <button class="card hero" data-s="photo"><b>Use your own certificate photo</b><span>Upload a photo or scan of a certificate you already have. The canvas takes its shape and a name box is placed on top for you to drag into position.</span></button>
+  <button class="card" data-s="cont" id="cont"><b>Continue your last project</b><span>Pick up where you left off.</span></button>
+  <button class="card" data-s="gold"><b>Classic gold</b><span>Double border, formal serif type.</span></button>
+  <button class="card" data-s="modern"><b>Modern bar</b><span>Left-aligned, clean and bold.</span></button>
+  <button class="card" data-s="blank"><b>Blank canvas</b><span>Start with only a name field.</span></button>
+  <button class="card" data-s="demo"><b>Try it with sample data</b><span>Opens a design with 12 sample people, so you can preview and generate right away.</span></button>
+ </div>
+ <h3 style="margin-top:34px">How it works</h3>
+ <ol class="how"><li>Design the certificate, or use your own photo.</li><li>Put {{Name}} and other fields where the details go.</li><li>Upload your Excel or CSV list and match the columns.</li><li>Preview a few people, then generate a ZIP of PDFs.</li></ol>
+</section>
+<footer>Made By: Divesh Khirne</footer>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),FONTS=['Playfair Display','Cinzel','Great Vibes','Merriweather','Montserrat','Lato','Poppins','Roboto','Inter','Arial'];
+const FIELDS=['Name','Event_Name','Date','Certificate_ID','Organization','Designation','Achievement','Course_Name','Email'];
+let S={W:1123,H:794,bg:null,objs:[]},sel=null,zoom=1,pv=false,rows=[],cols=[],map={},idx=0,hist=[],hp=-1,imgs={},drag=null,guide=null,cancel=false;
+const cv=$('#cv'),ctx=cv.getContext('2d'),uid=()=>Math.random().toString(36).slice(2,8);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('on'),2600)};
+function img(src){if(!imgs[src]){const i=new Image();i.onload=draw;i.src=src;imgs[src]=i}return imgs[src]}
+const RX=/\{\{\s*([^}]+?)\s*\}\}/g,fieldsOf=t=>[...t.matchAll(RX)].map(m=>m[1]);
+const allFields=()=>[...new Set(S.objs.filter(o=>o.t=='text').flatMap(o=>fieldsOf(o.text)))];
+function val(f,rec){const c=map[f];return c&&rec&&rec[c]!=null?String(rec[c]).trim():''}
+function scene(c,rec,ed,k){
+ c.save();c.scale(k,k);c.fillStyle='#fff';c.fillRect(0,0,S.W,S.H);
+ if(S.bg){const i=img(S.bg);if(i.complete&&i.naturalWidth)c.drawImage(i,0,0,S.W,S.H)}
+ for(const o of S.objs){
+  c.save();c.translate(o.x+o.w/2,o.y+o.h/2);c.rotate((o.r||0)*Math.PI/180);c.globalAlpha=o.op??1;c.translate(-o.w/2,-o.h/2);
+  if(o.t=='rect'){if(o.fill)c.fillStyle=o.fill,c.fillRect(0,0,o.w,o.h);if(o.sw){c.strokeStyle=o.stroke;c.lineWidth=o.sw;c.strokeRect(o.sw/2,o.sw/2,o.w-o.sw,o.h-o.sw)}}
+  else if(o.t=='img'){const i=img(o.src);if(i.complete&&i.naturalWidth)c.drawImage(i,0,0,o.w,o.h)}
+  else{
+   const dyn=fieldsOf(o.text).length>0,txt=ed?o.text:o.text.replace(RX,(m,f)=>val(f,rec)||o.fb||'');
+   if(ed&&dyn){c.fillStyle='rgba(124,108,255,.14)';c.fillRect(0,0,o.w,o.h);c.setLineDash([5,4]);c.strokeStyle='#7c6cff';c.lineWidth=1;c.strokeRect(.5,.5,o.w-1,o.h-1);c.setLineDash([])}
+   const F=s=>`${o.i?'italic ':''}${o.b?'700 ':'400 '}${s}px "${o.font}"`,lines=txt.split('\n');let s=o.size;
+   const wide=()=>Math.max(...lines.map(l=>c.measureText(l).width));
+   c.font=F(s);while(s>(o.min||8)&&wide()>o.w-8){s--;c.font=F(s)}
+   c.fillStyle=o.color;c.textBaseline='middle';c.textAlign=o.align;
+   const x=o.align=='left'?4:o.align=='right'?o.w-4:o.w/2,lh=s*1.25,y0=o.h/2-lh*(lines.length-1)/2;
+   lines.forEach((l,j)=>c.fillText(l,x,y0+j*lh));
+   if(o.u){const w=c.measureText(lines[0]).width,xs=o.align=='left'?4:o.align=='right'?o.w-4-w:o.w/2-w/2;c.fillRect(xs,y0+s*.6,w,Math.max(1,s/18))}
+  }c.restore()}
+ c.restore()}
+const cur=()=>rows[idx];
+function draw(){
+ scene(ctx,pv?cur():null,!pv,1);
+ if(!pv){const o=get();if(o){ctx.save();ctx.translate(o.x+o.w/2,o.y+o.h/2);ctx.rotate((o.r||0)*Math.PI/180);ctx.strokeStyle='#6c7cff';ctx.lineWidth=2;ctx.strokeRect(-o.w/2,-o.h/2,o.w,o.h);ctx.fillStyle='#6c7cff';ctx.fillRect(o.w/2-7,o.h/2-7,14,14);ctx.restore()}
+  if(guide){ctx.strokeStyle='#ff4fa3';ctx.lineWidth=1;ctx.beginPath();if(guide=='x'){ctx.moveTo(S.W/2,0);ctx.lineTo(S.W/2,S.H)}else{ctx.moveTo(0,S.H/2);ctx.lineTo(S.W,S.H/2)}ctx.stroke()}}
+}
+const get=()=>S.objs.find(o=>o.id==sel);
+function size(){cv.width=S.W;cv.height=S.H;cv.style.width=S.W*zoom+'px';cv.style.height=S.H*zoom+'px';draw()}
+function fit(){const a=$('#area');if(!a.clientWidth)return;zoom=Math.min((a.clientWidth-60)/S.W,(a.clientHeight-60)/S.H,1.5);size()}
+/* history + save */
+const snap=()=>JSON.stringify({W:S.W,H:S.H,bg:S.bg,objs:S.objs});
+function commit(){hist=hist.slice(0,hp+1);hist.push(snap());if(hist.length>80)hist.shift();hp=hist.length-1;save()}
+function save(){$('#st').textContent='Saving…';try{localStorage.setItem('certiflow',snap());$('#st').textContent='Saved'}catch(e){$('#st').textContent='Save failed (image too large)'}}
+function restore(j){const d=JSON.parse(j);S={...S,...d};sel=null;$('#size').value=S.W+'x'+S.H;size();props();dataUI();save()}
+$('#undo').onclick=()=>{if(hp>0)restore(hist[--hp])};$('#redo').onclick=()=>{if(hp<hist.length-1)restore(hist[++hp])};
+/* add things */
+function add(o){S.objs.push({id:uid(),r:0,op:1,...o});sel=S.objs.at(-1).id;commit();props();dataUI();draw()}
+const T=(text,extra={})=>add({t:'text',text,x:S.W/2-250,y:S.H/2-30,w:500,h:60,font:'Playfair Display',size:36,min:16,color:'#1b2340',align:'center',b:0,i:0,fb:'',...extra});
+$('#aT').onclick=()=>T('Your text here');
+$('#aR').onclick=()=>add({t:'rect',x:S.W/2-100,y:S.H/2-5,w:200,h:4,fill:'#b8923a',stroke:'#b8923a',sw:0});
+const pick=(inp,cb)=>{inp.onchange=()=>{const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(f);inp.value=''}};
+$('#aB').onclick=()=>$('#fg').click();pick($('#fg'),u=>applyPhoto(u,false));
+$('#aI').onclick=()=>$('#fi').click();pick($('#fi'),u=>{const i=img(u);const go=()=>{const w=200;add({t:'img',src:u,x:S.W/2-100,y:80,w,h:w*i.naturalHeight/i.naturalWidth})};i.complete?go():i.onload=go});
+function chips(){$('#chips').innerHTML=[...new Set([...FIELDS,...(window.custom||[])])].map(f=>`<button data-f="${f}">${f}</button>`).join('')}
+$('#chips').onclick=e=>{const f=e.target.dataset.f;if(f)T(`{{${f}}}`)};
+$('#acf').onclick=()=>{const v=$('#cf').value.trim().replace(/\W+/g,'_');if(!v)return;(window.custom=window.custom||[]).push(v);$('#cf').value='';chips()};
+$('#size').onchange=e=>{[S.W,S.H]=e.target.value.split('x').map(Number);commit();fit()};
+$('#zi').onclick=()=>{zoom*=1.15;size()};$('#zo').onclick=()=>{zoom/=1.15;size()};$('#fit').onclick=fit;
+/* pointer */
+function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*S.W/r.width,y:(e.clientY-r.top)*S.H/r.height}}
+cv.onpointerdown=e=>{if(pv)return;const p=pt(e),o=get();cv.setPointerCapture(e.pointerId);
+ if(o&&!o.lk&&Math.abs(p.x-(o.x+o.w))<14&&Math.abs(p.y-(o.y+o.h))<14){drag={m:'rs',o,p,w:o.w,h:o.h,ar:o.w/o.h};return}
+ const h=[...S.objs].reverse().find(q=>p.x>=q.x&&p.x<=q.x+q.w&&p.y>=q.y&&p.y<=q.y+q.h);
+ sel=h?h.id:null;drag=h&&!h.lk?{m:'mv',o:h,dx:p.x-h.x,dy:p.y-h.y,ch:0}:null;props();draw()};
+cv.onpointermove=e=>{if(!drag)return;const p=pt(e),o=drag.o;drag.ch=1;guide=null;
+ if(drag.m=='mv'){o.x=p.x-drag.dx;o.y=p.y-drag.dy;const cx=o.x+o.w/2,cy=o.y+o.h/2;if(Math.abs(cx-S.W/2)<8){o.x=S.W/2-o.w/2;guide='x'}if(Math.abs(cy-S.H/2)<8){o.y=S.H/2-o.h/2;guide='y'}}
+ else{o.w=Math.max(20,drag.w+p.x-drag.p.x);o.h=o.t=='img'?o.w/drag.ar:Math.max(10,drag.h+p.y-drag.p.y)}
+ draw()};
+cv.onpointerup=()=>{if(drag&&drag.ch)commit();drag=null;guide=null;draw()};
+/* properties */
+const col=v=>/^#[0-9a-f]{6}$/i.test(v)?v:'#000000';
+function props(){const o=get(),p=$('#props');if(!o){p.innerHTML='<p class="m">Select an element to edit it. Drag to move, pull the corner square to resize.</p>';return}
+ const N=(l,k,a='')=>`<label>${l}<input type="number" ${a} data-k="${k}" value="${o[k]??0}"></label>`,C=(l,k)=>`<label>${l}<input type="color" data-k="${k}" value="${col(o[k])}"></label>`,K=(l,k)=>`<label class="row"><input type="checkbox" data-k="${k}" ${o[k]?'checked':''}>${l}</label>`;
+ let h='';
+ if(o.t=='text')h+=`<label>Text (use {{Field}} for data)<textarea rows="3" data-k="text">${o.text.replace(/</g,'&lt;')}</textarea></label>
+ <label>Font<select data-k="font">${FONTS.map(f=>`<option ${f==o.font?'selected':''}>${f}</option>`).join('')}</select></label>
+ <div class="g2">${N('Size','size','min=6')}${N('Smallest size (auto-fit)','min','min=6')}${C('Colour','color')}<label>Align<select data-k="align">${['left','center','right'].map(a=>`<option ${a==o.align?'selected':''}>${a}</option>`).join('')}</select></label></div>
+ <div class="g2">${K('Bold','b')}${K('Italic','i')}${K('Underline','u')}</div><label>Fallback if data is missing<input data-k="fb" value="${o.fb||''}"></label>`;
+ if(o.t=='rect')h+=`<div class="g2">${C('Fill','fill')}${C('Border','stroke')}${N('Border width','sw','min=0')}</div>`;
+ h+=`<div class="g2">${N('Opacity','op','min=0 max=1 step=.1')}${N('Rotation°','r')}</div>${K('Lock position','lk')}
+ <div class="g2"><button data-a="dup">Duplicate</button><button data-a="del">Delete</button><button data-a="fr">Bring forward</button><button data-a="bk">Send back</button></div>`;
+ p.innerHTML=h}
+$('#props').oninput=e=>{const o=get(),k=e.target.dataset.k;if(!o||!k)return;const t=e.target;o[k]=t.type=='checkbox'?t.checked:t.type=='number'?+t.value:t.value;draw();if(k=='text')dataUI(true)};
+$('#props').onchange=()=>{commit();dataUI()};
+$('#props').onclick=e=>{const a=e.target.dataset.a,o=get();if(!a||!o)return;const i=S.objs.indexOf(o);
+ if(a=='dup'){S.objs.push({...o,id:uid(),x:o.x+20,y:o.y+20});sel=S.objs.at(-1).id}
+ if(a=='del'){S.objs.splice(i,1);sel=null}
+ if(a=='fr'&&i<S.objs.length-1)[S.objs[i],S.objs[i+1]]=[S.objs[i+1],S.objs[i]];
+ if(a=='bk'&&i>0)[S.objs[i],S.objs[i-1]]=[S.objs[i-1],S.objs[i]];
+ commit();props();dataUI();draw()};
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const m=e.ctrlKey||e.metaKey,o=get();
+ if(m&&e.key.toLowerCase()=='z'){e.preventDefault();(e.shiftKey?$('#redo'):$('#undo')).click();return}
+ if(m&&e.key=='y'){$('#redo').click();return}
+ if(m&&e.key=='c'&&o)window.clip=JSON.stringify(o);
+ if(m&&e.key=='v'&&window.clip){const c=JSON.parse(clip);S.objs.push({...c,id:uid(),x:c.x+20,y:c.y+20});sel=S.objs.at(-1).id;commit();props();draw()}
+ if(!o)return;if(e.key=='Delete'||e.key=='Backspace'){S.objs.splice(S.objs.indexOf(o),1);sel=null;commit();props();dataUI();draw()}
+ const d=e.shiftKey?10:1,mv={ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowUp:[0,-d],ArrowDown:[0,d]}[e.key];
+ if(mv&&!o.lk){e.preventDefault();o.x+=mv[0];o.y+=mv[1];draw();clearTimeout(window._k);window._k=setTimeout(commit,300)}});
+/* data */
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+function load(r,c){rows=r;cols=c;idx=0;map={};dataUI(false,true);draw()}
+$('#up').onclick=()=>$('#fb').click();
+$('#fb').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),ws=wb.Sheets[wb.SheetNames[0]],r=XLSX.utils.sheet_to_json(ws,{defval:'',raw:false});if(!r.length)throw 0;load(r,Object.keys(r[0]));toast(r.length+' records loaded')}catch(x){toast('Could not read that file. Use .xlsx, .xls or .csv with a header row.')}e.target.value=''};
+$('#demo').onclick=()=>{const n=['Rahul Sharma','Aisha Khan','Zoë Müller','प्रिया वर्मा','李小龙','Maria Fernanda de los Ángeles Hernández-Castellanos Rodríguez','Liam O’Connor','Sofia Rossi','Omar Haddad','','Chen Wei','Emma Johansson'];
+ load(n.map((x,i)=>({Participant:x,Event:'Design Summit 2026',Issued:'20 Dec 2026',Reg_ID:i==3?'TS002':'TS'+String(i+1).padStart(3,'0')})),['Participant','Event','Issued','Reg_ID']);toast('Sample data loaded')};
+function dataUI(light,auto){
+ const F=allFields();if(auto||!light)F.forEach(f=>{if(rows.length&&!map[f]){const c=cols.find(c=>norm(c)==norm(f))||cols.find(c=>norm(c).includes(norm(f))||norm(f).includes(norm(c)))||(f=='Name'?cols.find(c=>/name|participant/i.test(c)):f=='Event_Name'?cols.find(c=>/event|course/i.test(c)):f=='Date'?cols.find(c=>/date|issued/i.test(c)):f=='Certificate_ID'?cols.find(c=>/id|reg|serial/i.test(c)):0);if(c)map[f]=c}});
+ if(light)return;const d=$('#data');if(!rows.length){d.innerHTML='<p class="m">No data yet. Upload a spreadsheet or load the sample.</p>';return}
+ const empties=F.filter(f=>map[f]).reduce((n,f)=>n+rows.filter(r=>!String(r[map[f]]).trim()).length,0),idc=map.Certificate_ID,dups=idc?rows.length-new Set(rows.map(r=>r[idc])).size:0;
+ d.innerHTML=`<p class="m"><b>${rows.length}</b> records, ${cols.length} columns. <span class="${empties?'warn':'ok'}">${empties} empty mapped cells</span>. <span class="${dups?'warn':'ok'}">${dups} duplicate IDs</span></p>
+ ${F.length?F.map(f=>`<label>{{${f}}}<select data-f="${f}"><option value="">Not mapped</option>${cols.map(c=>`<option ${map[f]==c?'selected':''}>${c}</option>`).join('')}</select></label>`).join(''):'<p class="m">Add a {{Field}} to a text element to map it.</p>'}
+ <div class="g2" style="grid-template-columns:auto 1fr auto;margin-top:8px"><button id="pp">‹</button><input id="se" placeholder="Search name…"><button id="pn">›</button></div><p class="m" id="rn"></p>
+ <table><tr>${cols.slice(0,4).map(c=>`<th>${c}</th>`).join('')}</tr>${rows.slice(0,5).map(r=>`<tr>${cols.slice(0,4).map(c=>`<td>${r[c]}</td>`).join('')}</tr>`).join('')}</table>`;
+ rn()}
+function rn(){const e=$('#rn');if(e){const miss=allFields().filter(f=>!val(f,cur()));e.innerHTML=`Record ${idx+1} of ${rows.length}`+(miss.length?` <span class="warn">Missing: ${miss.join(', ')}</span>`:'')}}
+const go=i=>{idx=(i+rows.length)%rows.length;rn();draw()};
+$('#data').onchange=e=>{const f=e.target.dataset.f;if(f){map[f]=e.target.value;dataUI();draw()}};
+$('#data').onclick=e=>{if(e.target.id=='pp')go(idx-1);if(e.target.id=='pn')go(idx+1)};
+$('#data').oninput=e=>{if(e.target.id=='se'){const q=e.target.value.toLowerCase(),i=rows.findIndex(r=>Object.values(r).some(v=>String(v).toLowerCase().includes(q)));if(i>=0)go(i)}};
+$('#pv').onclick=()=>{if(!pv&&!rows.length)return toast('Load a spreadsheet first to preview records.');pv=!pv;$('#pv').textContent=pv?'Back to editing':'Preview';rn();draw()};
+/* generation */
+const safe=s=>s.replace(/[\\/:*?"<>|\n]+/g,'').trim().replace(/\s+/g,'_');
+const runGen=async()=>{
+ if(!rows.length)return toast('Load a spreadsheet first.');if(!allFields().length)return toast('Add at least one {{Field}} to the certificate.');
+ const un=allFields().filter(f=>!map[f]);if(un.length&&!confirm('Not mapped: '+un.join(', ')+'. Those will be left blank. Continue?'))return;
+ const {jsPDF}=window.jspdf,zip=new JSZip(),all=new jsPDF({orientation:S.W>S.H?'l':'p',unit:'px',format:[S.W,S.H],compress:true}),off=document.createElement('canvas'),k=2;off.width=S.W*k;off.height=S.H*k;
+ const bar=$('#bar i'),gs=$('#gs'),used={};let fail=0;$('#dl').innerHTML='';$('#gen').textContent='Cancel';$('#gen').onclick=()=>cancel=true;cancel=false;
+ for(let i=0;i<rows.length&&!cancel;i++){
+  try{const c=off.getContext('2d');scene(c,rows[i],false,k);const j=off.toDataURL('image/jpeg',.92);
+   const d=new jsPDF({orientation:S.W>S.H?'l':'p',unit:'px',format:[S.W,S.H],compress:true});d.addImage(j,'JPEG',0,0,S.W,S.H);
+   if(i)all.addPage([S.W,S.H],S.W>S.H?'l':'p');all.addImage(j,'JPEG',0,0,S.W,S.H);
+   let n=safe($('#fn').value.replace(RX,(m,f)=>val(f,rows[i])))||'Certificate_'+(i+1);if(used[n])n+='_'+(i+1);used[n]=1;
+   zip.file(n+'.pdf',d.output('arraybuffer'))}catch(x){fail++}
+  bar.style.width=((i+1)/rows.length*100)+'%';gs.textContent=`Rendering ${i+1} of ${rows.length}`+(fail?`, ${fail} failed`:'');
+  if(i%3==2)await new Promise(r=>setTimeout(r));}
+ const dn=!cancel;gs.textContent=dn?`Done: ${rows.length-fail} created, ${fail} failed.`:'Cancelled.';
+ if(dn){try{localStorage.setItem('cf_n',(+localStorage.getItem('cf_n')||0)+rows.length-fail)}catch(e){}const L=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.textContent='Download '+n;a.className='p';a.style.cssText='padding:6px 12px;border-radius:8px;color:#fff;text-decoration:none;font-weight:700;background:linear-gradient(135deg,#6c7cff,#9b6cff)';$('#dl').append(a)};
+  L(await zip.generateAsync({type:'blob'}),'certificates.zip');L(all.output('blob'),'combined.pdf')}
+ $('#gen').textContent='Generate all';$('#gen').onclick=runGen;};$('#gen').onclick=runGen;
+/* boot */
+(async()=>{chips();let ok=0;try{const j=localStorage.getItem('certiflow');if(j){Object.assign(S,JSON.parse(j));ok=1}}catch(e){}
+ if(!ok){const g=(o)=>S.objs.push({id:uid(),r:0,op:1,...o}),t=(text,y,h,size,font,c,x={})=>g({t:'text',text,x:140,y,w:S.W-280,h,font,size,min:14,color:c,align:'center',b:0,i:0,fb:'',...x});
+  g({t:'rect',x:30,y:30,w:S.W-60,h:S.H-60,fill:'',stroke:'#b8923a',sw:6,lk:1});g({t:'rect',x:46,y:46,w:S.W-92,h:S.H-92,fill:'',stroke:'#b8923a',sw:1.5,lk:1});
+  t('CERTIFICATE OF PARTICIPATION',130,70,38,'Cinzel','#1b2340',{b:1});t('This certificate is proudly presented to',230,40,20,'Merriweather','#555');
+  t('{{Name}}',290,110,64,'Great Vibes','#8a6a1c',{min:28,fb:'Participant'});t('for taking part in {{Event_Name}}',430,44,24,'Playfair Display','#1b2340');
+  t('Issued on {{Date}}',560,36,18,'Lato','#555',{x:140,w:400,align:'left'});t('ID: {{Certificate_ID}}',560,36,18,'Lato','#555',{x:S.W-540,w:400,align:'right'})}
+ $('#size').value=S.W+'x'+S.H;await Promise.all(FONTS.map(f=>document.fonts.load(`24px "${f}"`).catch(()=>0)));
+ hist=[snap()];hp=0;fit();props();addEventListener('resize',fit);dataUI(true);home()})();
+/* welcome, home and start flow */
+function view(v){document.body.className='v-'+v;if(v=='edit'){size();fit();props()}if(v=='home')home();scrollTo(0,0)}
+function sizeSel(){const s=$('#size'),v=S.W+'x'+S.H;[...s.options].some(o=>o.value==v)||s.add(new Option('Photo size',v));s.value=v}
+function resetData(){rows=[];cols=[];map={};idx=0;pv=false;$('#pv').textContent='Preview';sel=null;hist=[];hp=-1;$('#dl').innerHTML='';$('#gs').textContent='';$('#bar i').style.width='0'}
+function fresh(){resetData();sizeSel();commit();props();dataUI();draw()}
+function applyPhoto(u,isNew){const i=new Image();i.onerror=()=>toast('That file could not be read as an image. Use PNG, JPG or WebP.');
+ i.onload=()=>{const r=i.naturalHeight/i.naturalWidth;if(isNew)S={W:1,H:1,bg:null,objs:[]};
+  if(r<=1){S.W=1123;S.H=Math.round(1123*r)}else{S.H=1123;S.W=Math.round(1123/r)}S.bg=u;
+  if(isNew){S.objs=[{id:uid(),r:0,op:1,t:'text',text:'{{Name}}',x:S.W/2-250,y:S.H/2-40,w:500,h:80,font:'Playfair Display',size:48,min:20,color:'#1b2340',align:'center',b:0,i:0,fb:'Participant'}];resetData();sel=S.objs[0].id}
+  sizeSel();commit();props();dataUI();if(isNew){view('edit');toast('Drag the {{Name}} box to where names go, then add your spreadsheet.')}else{size();fit()}};i.src=u}
+function mk(kind){S={W:1123,H:794,bg:null,objs:[]};const g=o=>S.objs.push({id:uid(),r:0,op:1,...o}),t=(text,y,h,size,font,c,x={})=>g({t:'text',text,x:140,y,w:S.W-280,h,font,size,min:14,color:c,align:'center',b:0,i:0,fb:'',...x});
+ if(kind=='gold'){g({t:'rect',x:30,y:30,w:S.W-60,h:S.H-60,fill:'',stroke:'#b8923a',sw:6,lk:1});g({t:'rect',x:46,y:46,w:S.W-92,h:S.H-92,fill:'',stroke:'#b8923a',sw:1.5,lk:1});
+  t('CERTIFICATE OF PARTICIPATION',130,70,38,'Cinzel','#1b2340',{b:1});t('This certificate is proudly presented to',230,40,20,'Merriweather','#555');t('{{Name}}',290,110,64,'Great Vibes','#8a6a1c',{min:28,fb:'Participant'});t('for taking part in {{Event_Name}}',430,44,24,'Playfair Display','#1b2340');t('Issued on {{Date}}',560,36,18,'Lato','#555',{x:140,w:400,align:'left'});t('ID: {{Certificate_ID}}',560,36,18,'Lato','#555',{x:S.W-540,w:400,align:'right'})}
+ else if(kind=='modern'){const X={x:110,w:S.W-200,align:'left'};g({t:'rect',x:0,y:0,w:36,h:S.H,fill:'#4b3fd0',sw:0,lk:1});g({t:'rect',x:36,y:0,w:10,h:S.H,fill:'#6c7cff',sw:0,lk:1});
+  t('CERTIFICATE OF ACHIEVEMENT',140,60,34,'Montserrat','#1b2340',{...X,b:1});t('Presented to',230,30,18,'Inter','#667788',X);t('{{Name}}',270,100,60,'Playfair Display','#4b3fd0',{...X,min:26,fb:'Participant',b:1});t('for outstanding work in {{Event_Name}}',400,40,22,'Inter','#1b2340',X);t('{{Date}}',600,30,16,'Inter','#667788',{...X,w:300});t('{{Certificate_ID}}',600,30,16,'Inter','#667788',{x:S.W-400,w:300,align:'right'})}
+ else t('{{Name}}',S.H/2-50,100,56,'Playfair Display','#1b2340',{min:24,fb:'Participant'})}
+function start(k){if(k=='photo')return $('#hp').click();if(k=='cont')return view('edit');mk(k=='demo'?'gold':k);fresh();if(k=='demo')$('#demo').onclick();view('edit')}
+function home(){const h=new Date().getHours();$('#hi').textContent=h<12?'Good morning':h<18?'Good afternoon':'Good evening';let n=0,has=0;try{n=+localStorage.getItem('cf_n')||0;has=!!localStorage.getItem('certiflow')}catch(e){}$('#sn').textContent=n;$('#sp').textContent=has?'1':'0';$('#cont').style.display=has?'':'none'}
+$('#begin').onclick=()=>view('home');$('#bh').onclick=()=>{save();view('home')};
+document.querySelectorAll('.card').forEach(b=>b.onclick=()=>start(b.dataset.s));pick($('#hp'),u=>applyPhoto(u,true));
+$('#steps').onclick=e=>{const n=e.target.dataset.n;if(n=='1'){if(pv)$('#pv').click();toast('Drag elements on the canvas. Add {{Fields}} from the list below.')}if(n=='2')$('#up').click();if(n=='3')$('#pv').click();if(n=='4')$('#gen').click()};
+const NM=['Rahul Sharma','Aisha Khan','Zoë Müller','प्रिया वर्मा','李小龙','Liam O’Connor'];let ni=0;
+setInterval(()=>{if(!document.body.classList.contains('v-welcome'))return;const e=$('#wn');e.style.opacity=0;setTimeout(()=>{e.textContent=NM[++ni%NM.length];e.style.opacity=1},250)},1800);
+</script></body></html>
